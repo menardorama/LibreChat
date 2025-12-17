@@ -13,6 +13,8 @@ const TraversaalSearch = require('./structured/TraversaalSearch');
 const createOpenAIImageTools = require('./structured/OpenAIImageTools');
 const TavilySearchResults = require('./structured/TavilySearchResults');
 
+const LiteLLMImage = require('./structured/LiteLLMImage');
+
 module.exports = {
   ...manifest,
   // Structured Tools
@@ -27,4 +29,5 @@ module.exports = {
   createYouTubeTools,
   TavilySearchResults,
   createOpenAIImageTools,
+  LiteLLMImage,
 };

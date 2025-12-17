@@ -35,7 +35,7 @@ const { Calculator } = require('@librechat/agents');
 const { User } = require('~/db/models');
 const PluginService = require('~/server/services/PluginService');
 const { validateTools, loadTools, loadToolWithAuth } = require('./handleTools');
-const { StructuredSD, availableTools, DALLE3 } = require('../');
+const { StructuredSD, availableTools, DALLE3, LiteLLMImage } = require('../');
 
 describe('Tool Handlers', () => {
   let mongoServer;
@@ -162,8 +162,10 @@ describe('Tool Handlers', () => {
     let loadTool1;
     let loadTool2;
     let loadTool3;
-    const sampleTools = [...initialTools, 'calculator'];
+    let loadTool4;
+    const sampleTools = [...initialTools, 'calculator', 'litellmimage'];
     let ToolClass2 = Calculator;
+    let ToolClass3 = LiteLLMImage;
     let remainingTools = availableTools.filter(
       (tool) => sampleTools.indexOf(tool.pluginKey) === -1,
     );
@@ -179,6 +181,7 @@ describe('Tool Handlers', () => {
       loadTool1 = toolFunctions[sampleTools[0]];
       loadTool2 = toolFunctions[sampleTools[1]];
       loadTool3 = toolFunctions[sampleTools[2]];
+      loadTool4 = toolFunctions[sampleTools[3]];
     });
 
     let originalEnv;
@@ -196,6 +199,7 @@ describe('Tool Handlers', () => {
       expect(loadTool1).toBeDefined();
       expect(loadTool2).toBeDefined();
       expect(loadTool3).toBeDefined();
+      expect(loadTool4).toBeDefined();
 
       for (const tool of remainingTools) {
         expect(toolFunctions[tool.pluginKey]).toBeUndefined();
@@ -205,8 +209,10 @@ describe('Tool Handlers', () => {
     it('should initialize an authenticated tool or one without authentication', async () => {
       const authTool = await loadTool1();
       const tool = await loadTool3();
+      const tool2 = await loadTool4();
       expect(authTool).toBeInstanceOf(ToolClass);
       expect(tool).toBeInstanceOf(ToolClass2);
+      expect(tool2).toBeInstanceOf(ToolClass3);
     });
 
     it('should initialize an authenticated tool with primary auth field', async () => {

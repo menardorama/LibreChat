@@ -179,5 +179,23 @@
         "description": "Provide your Flux API key from your user profile."
       }
     ]
+  },
+  {
+    "name": "LiteLLM Image Generation",
+    "pluginKey": "litellmimage",
+    "description": "Generate images using LiteLLM compatible endpoints with Flux2 models and other image generation models",
+    "icon": "assets/litellm.png",
+    "authConfig": [
+      {
+        "authField": "LITELLM_API_KEY",
+        "label": "LiteLLM API Key",
+        "description": "Your LiteLLM API Key for image generation"
+      },
+      {
+        "authField": "LITELLM_BASE_URL",
+        "label": "LiteLLM Base URL",
+        "description": "The base URL of your LiteLLM endpoint (e.g., http://localhost:8000)"
+      }
+    ]
   }
 ]
