@@ -213,22 +213,18 @@ class LiteLLMImage extends Tool {
       // For agents, we can return base64 directly
       if (this.isAgent) {
         try {
-          const content = [
-            {
-              type: ContentTypes.IMAGE_URL,
-              image_url: {
-                url: `data:image/png;base64,${imageBase64}`,
-              },
+          const content = {
+            type: ContentTypes.IMAGE_URL,
+            image_url: {
+              url: `data:image/png;base64,${imageBase64}`,
             },
-          ];
+          };
 
-          const responseContent = [
-            {
-              type: ContentTypes.TEXT,
-              text: displayMessage,
-            },
-          ];
-          return [responseContent, { content }];
+          const responseContent = {
+            type: ContentTypes.TEXT,
+            text: displayMessage,
+          };
+          return [[responseContent], { content: [content] }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
           return this.returnValue(`Failed to process the image. ${error.message}`);
@@ -257,22 +253,18 @@ class LiteLLMImage extends Tool {
         const imageResponse = await fetch(imageUrl, fetchOptions);
         const arrayBuffer = await imageResponse.arrayBuffer();
         const base64 = Buffer.from(arrayBuffer).toString('base64');
-        const content = [
-          {
-            type: ContentTypes.IMAGE_URL,
-            image_url: {
-              url: `data:image/png;base64,${base64}`,
-            },
+        const content = {
+          type: ContentTypes.IMAGE_URL,
+          image_url: {
+            url: `data:image/png;base64,${base64}`,
           },
-        ];
+        };
 
-        const responseContent = [
-          {
-            type: ContentTypes.TEXT,
-            text: displayMessage,
-          },
-        ];
-        return [responseContent, { content }];
+        const responseContent = {
+          type: ContentTypes.TEXT,
+          text: displayMessage,
+        };
+        return [[responseContent], { content: [content] }];
       } catch (error) {
         logger.error('Error processing image for agent:', error);
         return this.returnValue(`Failed to process the image. ${error.message}`);
