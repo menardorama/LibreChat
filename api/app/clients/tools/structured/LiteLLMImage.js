@@ -173,6 +173,7 @@ class LiteLLMImage extends Tool {
 
     let response;
     try {
+      logger.debug('[LiteLLM] Sending request to LiteLLM API with payload:', JSON.stringify(payload, null, 2));
       response = await axios.post(generateUrl, payload, {
         headers: {
           'Authorization': `Bearer ${this.apiKey}`,
@@ -181,9 +182,12 @@ class LiteLLMImage extends Tool {
         },
         ...this.getAxiosConfig(),
       });
+      logger.debug('[LiteLLM] Received response from API. Status:', response.status);
+      logger.debug('[LiteLLM] Response data:', JSON.stringify(response.data, null, 2));
     } catch (error) {
       const details = this.getDetails(error?.response?.data || error.message);
       logger.error('[LiteLLM] Error while submitting image generation request:', details);
+      logger.error('[LiteLLM] Full error object:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
       
       return this.returnValue(
         `Something went wrong when trying to generate the image. The LiteLLM API may be unavailable:
@@ -199,6 +203,7 @@ class LiteLLMImage extends Tool {
 
     // Extract image data from response
     const imageData = response.data.data && response.data.data[0];
+    logger.debug('[LiteLLM] Extracted image data:', JSON.stringify(imageData, null, 2));
     if (!imageData) {
       logger.error('[LiteLLM] No image data received from API. Response:', response.data);
       return this.returnValue('No image data received from LiteLLM API.');
@@ -210,6 +215,7 @@ class LiteLLMImage extends Tool {
     
     // If we have base64 data, we need to convert it
     if (imageBase64) {
+      logger.debug('[LiteLLM] Processing base64 image data');
       // For agents, we can return base64 directly
       if (this.isAgent) {
         try {
@@ -224,6 +230,7 @@ class LiteLLMImage extends Tool {
             type: ContentTypes.TEXT,
             text: displayMessage,
           };
+          logger.debug('[LiteLLM] Returning base64 image content for agent');
           return [[responseContent], { content: [content] }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
@@ -245,12 +252,14 @@ class LiteLLMImage extends Tool {
 
     if (this.isAgent && !imageBase64) {
       try {
+        logger.debug('[LiteLLM] Fetching image from URL for agent:', imageUrl);
         // Fetch the image and convert to base64 for agent
         const fetchOptions = {};
         if (process.env.PROXY) {
           fetchOptions.agent = new HttpsProxyAgent(process.env.PROXY);
         }
         const imageResponse = await fetch(imageUrl, fetchOptions);
+        logger.debug('[LiteLLM] Image fetch response status:', imageResponse.status);
         const arrayBuffer = await imageResponse.arrayBuffer();
         const base64 = Buffer.from(arrayBuffer).toString('base64');
         const content = {
@@ -264,6 +273,7 @@ class LiteLLMImage extends Tool {
           type: ContentTypes.TEXT,
           text: displayMessage,
         };
+        logger.debug('[LiteLLM] Returning fetched image content for agent');
         return [[responseContent], { content: [content] }];
       } catch (error) {
         logger.error('Error processing image for agent:', error);
@@ -276,6 +286,7 @@ class LiteLLMImage extends Tool {
       
       // If we have base64 data, use it directly
       if (imageBase64) {
+        logger.debug('[LiteLLM] Processing base64 image data for saving');
         const imageBuffer = Buffer.from(imageBase64, 'base64');
         // Save the image buffer to file
         const result = await this.processFileURL({
@@ -289,8 +300,10 @@ class LiteLLMImage extends Tool {
         
         logger.debug('[LiteLLM] Image saved to path:', result.filepath);
         this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
+        logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
         return this.returnValue(this.result);
       } else {
+        logger.debug('[LiteLLM] Downloading image from URL for saving');
         // Otherwise, download from URL
         const result = await this.processFileURL({
           fileStrategy: this.fileStrategy,
@@ -303,11 +316,13 @@ class LiteLLMImage extends Tool {
         
         logger.debug('[LiteLLM] Image saved to path:', result.filepath);
         this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
+        logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
         return this.returnValue(this.result);
       }
     } catch (error) {
       const details = this.getDetails(error?.message ?? 'No additional error details.');
       logger.error('Error while saving the image:', details);
+      logger.error('Full error:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
       return this.returnValue(`Failed to save the image locally. ${details}`);
     }
   }
