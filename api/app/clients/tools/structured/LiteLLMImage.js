@@ -219,26 +219,20 @@ class LiteLLMImage extends Tool {
       // For agents, we can return base64 directly
       if (this.isAgent) {
         try {
-          const content = [
-            {
-              type: ContentTypes.IMAGE_URL,
-              image_url: {
-                url: `data:image/png;base64,${imageBase64}`,
-              },
+          const content = {
+            type: ContentTypes.IMAGE_URL,
+            image_url: {
+              url: `data:image/png;base64,${imageBase64}`,
             },
-          ];
+          };
 
-          const response = [
-            {
-              type: ContentTypes.TEXT,
-              text: displayMessage,
-            },
-          ];
+          const response = {
+            type: ContentTypes.TEXT,
+            text: displayMessage,
+          };
           
-          // Générer un file_id comme dans OpenAIImageTools
-          const file_ids = [uuidv4()];
           logger.debug('[LiteLLM] Returning base64 image content for agent');
-          return [response, { content, file_ids }];
+          return [[response], { content: [content] }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
           return this.returnValue(`Failed to process the image. ${error.message}`);
@@ -269,26 +263,20 @@ class LiteLLMImage extends Tool {
         logger.debug('[LiteLLM] Image fetch response status:', imageResponse.status);
         const arrayBuffer = await imageResponse.arrayBuffer();
         const base64 = Buffer.from(arrayBuffer).toString('base64');
-        const content = [
-          {
-            type: ContentTypes.IMAGE_URL,
-            image_url: {
-              url: `data:image/png;base64,${base64}`,
-            },
+        const content = {
+          type: ContentTypes.IMAGE_URL,
+          image_url: {
+            url: `data:image/png;base64,${base64}`,
           },
-        ];
+        };
 
-        const response = [
-          {
-            type: ContentTypes.TEXT,
-            text: displayMessage,
-          },
-        ];
+        const response = {
+          type: ContentTypes.TEXT,
+          text: displayMessage,
+        };
         
-        // Générer un file_id comme dans OpenAIImageTools
-        const file_ids = [uuidv4()];
         logger.debug('[LiteLLM] Returning fetched image content for agent');
-        return [response, { content, file_ids }];
+        return [[response], { content: [content] }];
       } catch (error) {
         logger.error('Error processing image for agent:', error);
         return this.returnValue(`Failed to process the image. ${error.message}`);
