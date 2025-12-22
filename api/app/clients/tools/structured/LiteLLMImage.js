@@ -36,9 +36,9 @@ class LiteLLMImage extends Tool {
     // Get API configuration from environment variables
     this.apiKey = fields.LITELLM_API_KEY || this.getApiKey();
     this.baseUrl = fields.LITELLM_BASE_URL || this.getBaseUrl();
-    this.model = fields.LITELLM_MODEL || process.env.LITELLM_MODEL || 'flux-2-dev';
+    this.model = fields.LITELLM_MODEL || process.env.LITELLM_MODEL || 'flux2-dev';
 
-    this.name = 'litellm-image';
+    this.name = 'litellmimage';
     this.description =
       'Use LiteLLM to generate images from text descriptions. This tool can generate images using various models including Flux2, Z-Image Turbo.';
 
