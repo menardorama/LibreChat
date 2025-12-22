@@ -202,7 +202,7 @@ class LiteLLMImage extends Tool {
     }
 
     // Extract image data from response
-    const imageData = response.data.data && response.data.data[0];
+    const imageData = response.data.data[0];
     logger.debug('[LiteLLM] Extracted image data:', JSON.stringify(imageData, null, 2));
     if (!imageData) {
       logger.error('[LiteLLM] No image data received from API. Response:', response.data);
