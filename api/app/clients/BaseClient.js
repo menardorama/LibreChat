@@ -88,7 +88,11 @@ class BaseClient {
   }
 
   /** @type {sendCompletion} */
-  async sendCompletion() {
+  async sendCompletion(payload, opts = {}) {
+    logger.debug('[BaseClient] sendCompletion called with payload:', {
+      payload,
+      opts,
+    });
     throw new Error("Method 'sendCompletion' must be implemented.");
   }
 

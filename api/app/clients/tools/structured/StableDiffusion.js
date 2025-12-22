@@ -153,7 +153,9 @@ class StableDiffusionAPI extends Tool {
           responseType: typeof response,
           contentType: typeof content,
           isArrayResponse: Array.isArray(response),
-          isArrayContent: Array.isArray(content)
+          isArrayContent: Array.isArray(content),
+          imageBase64Length: image.length,
+          imageUrl: `data:image/png;base64,${image.substring(0, 50)}...`
         });
 
         return [response, { content }];

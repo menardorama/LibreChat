@@ -6,7 +6,7 @@ const { logger } = require('@librechat/data-schemas');
 const { FileContext, ContentTypes } = require('librechat-data-provider');
 
 const displayMessage =
-  "LiteLLM displayed an image. All generated images are already plainly visible, so don't repeat the descriptions in detail. Do not list download links as they are available in the UI already. The user may download the images by clicking on them, but do not mention anything about downloading to the user.";
+  "The tool displayed an image. All generated images are already plainly visible, so don't repeat the descriptions in detail. Do not list download links as they are available in the UI already. The user may download the images by clicking on them, but do not mention anything about downloading to the user.";
 
 /**
  * LiteLLMImage - A tool for generating images using LiteLLM compatible endpoints
@@ -222,7 +222,9 @@ class LiteLLMImage extends Tool {
           responseType: typeof response,
           contentType: typeof content,
           isArrayResponse: Array.isArray(response),
-          isArrayContent: Array.isArray(content)
+          isArrayContent: Array.isArray(content),
+          imageBase64Length: imageBase64.length,
+          imageUrl: `data:image/png;base64,${imageBase64.substring(0, 50)}...`
         });
 
         logger.debug('[LiteLLM] Returning base64 image content for agent');
