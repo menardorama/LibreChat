@@ -209,9 +209,12 @@ class LiteLLMImage extends Tool {
       return this.returnValue('No image data received from LiteLLM API.');
     }
 
-    // Get the image URL (could be either url or b64_json)
-    let imageUrl = imageData.url;
-    let imageBase64 = imageData.b64_json;
+    // Extract only the base64 JSON data from the response
+    const imageBase64 = imageData.b64_json;
+    if (!imageBase64) {
+      logger.error('[LiteLLM] No base64 image data found in response.');
+      return this.returnValue('No base64 image data in API response.');
+    }
     
     // If we have base64 data, we need to convert it
     if (imageBase64) {
@@ -231,7 +234,7 @@ class LiteLLMImage extends Tool {
             text: displayMessage,
           };
           
-          logger.debug('[LiteLLM] Returning base64 image content for agent');
+          logger.debug('[LiteLLM] Returning base64 image content for agent', content);
           return [[response], { content: [content] }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
