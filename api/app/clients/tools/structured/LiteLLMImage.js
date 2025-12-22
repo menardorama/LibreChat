@@ -1,18 +1,16 @@
 const { z } = require('zod');
 const axios = require('axios');
-const fetch = require('node-fetch');
 const { v4: uuidv4 } = require('uuid');
 const { Tool } = require('@langchain/core/tools');
 const { logger } = require('@librechat/data-schemas');
-const { HttpsProxyAgent } = require('https-proxy-agent');
 const { FileContext, ContentTypes } = require('librechat-data-provider');
 
 const displayMessage =
   "LiteLLM displayed an image. All generated images are already plainly visible, so don't repeat the descriptions in detail. Do not list download links as they are available in the UI already. The user may download the images by clicking on them, but do not mention anything about downloading to the user.";
 
 /**
- * LiteLLMImage - A tool for generating images using LiteLLM compatible endpoints with Flux2 models
- * This tool connects to a LiteLLM proxy that routes requests to BFL.ml or other compatible services
+ * LiteLLMImage - A tool for generating images using LiteLLM compatible endpoints
+ * Redesigned based on StableDiffusion structure for better compatibility with LibreChat
  */
 class LiteLLMImage extends Tool {
   constructor(fields = {}) {
@@ -23,6 +21,7 @@ class LiteLLMImage extends Tool {
 
     this.userId = fields.userId;
     this.fileStrategy = fields.fileStrategy;
+    this.req = fields.req;
 
     /** @type {boolean} **/
     this.isAgent = fields.isAgent;
@@ -33,12 +32,17 @@ class LiteLLMImage extends Tool {
       this.processFileURL = fields.processFileURL.bind(this);
     }
 
+    if (fields.uploadImageBuffer) {
+      /** @type {uploadImageBuffer} Necessary for output to contain all image metadata. */
+      this.uploadImageBuffer = fields.uploadImageBuffer.bind(this);
+    }
+
     // Get API configuration from environment variables
     this.apiKey = fields.LITELLM_API_KEY || this.getApiKey();
     this.baseUrl = fields.LITELLM_BASE_URL || this.getBaseUrl();
     this.model = fields.LITELLM_MODEL || process.env.LITELLM_MODEL || 'flux2-dev';
 
-    this.name = 'litellmimage';
+    this.name = 'litellm-image';
     this.description =
       'Use LiteLLM to generate images from text descriptions. This tool can generate images using various models including Flux2, Z-Image Turbo.';
 
@@ -46,7 +50,7 @@ class LiteLLMImage extends Tool {
     // 1. ALWAYS enhance basic prompts into 5-10 detailed sentences (e.g., "a cat" becomes: "A close-up photo of a sleek Siamese cat with piercing blue eyes. The cat sits elegantly on a vintage leather armchair, its tail curled gracefully around its paws. Warm afternoon sunlight streams through a nearby window, casting gentle shadows across its face and highlighting the subtle variations in its cream and chocolate-point fur. The background is softly blurred, creating a shallow depth of field that draws attention to the cat's expressive features. The overall composition has a peaceful, contemplative mood with a professional photography style.")
     // 2. Each prompt MUST be 3-6 descriptive sentences minimum, focusing on visual elements: lighting, composition, mood, and style`;
 
-    // Define the schema for structured input
+    // Define the schema for structured input (same as original)
     this.schema = z.object({
       prompt: z
         .string()
@@ -83,22 +87,6 @@ class LiteLLMImage extends Tool {
     });
   }
 
-  getAxiosConfig() {
-    const config = {};
-    if (process.env.PROXY) {
-      config.httpsAgent = new HttpsProxyAgent(process.env.PROXY);
-    }
-    return config;
-  }
-
-  /** @param {Object|string} value */
-  getDetails(value) {
-    if (typeof value === 'string') {
-      return value;
-    }
-    return JSON.stringify(value, null, 2);
-  }
-
   getApiKey() {
     const apiKey = process.env.LITELLM_API_KEY || '';
     if (!apiKey && !this.override) {
@@ -113,11 +101,6 @@ class LiteLLMImage extends Tool {
       throw new Error('Missing LITELLM_BASE_URL environment variable.');
     }
     return baseUrl;
-  }
-
-  wrapInMarkdown(imageUrl) {
-    const serverDomain = process.env.DOMAIN_SERVER || 'http://localhost:3080';
-    return `![generated image](${serverDomain}${imageUrl})`;
   }
 
   returnValue(value) {
@@ -141,7 +124,7 @@ class LiteLLMImage extends Tool {
     }
 
     // Build the payload for the image generation request
-    let payload = {
+    const payload = {
       model: this.model,
       prompt: prompt,
       n: 1, // Generate one image at a time
@@ -152,15 +135,15 @@ class LiteLLMImage extends Tool {
     if (seed !== undefined) {
       payload.seed = seed;
     }
-    
+
     if (num_steps !== undefined) {
       payload.steps = num_steps;
     }
-    
+
     if (guidance !== undefined) {
       payload.guidance = guidance;
     }
-    
+
     if (negative_prompt) {
       payload.negative_prompt = negative_prompt;
     }
@@ -173,22 +156,18 @@ class LiteLLMImage extends Tool {
 
     let response;
     try {
-      logger.debug('[LiteLLM] Sending request to LiteLLM API with payload:', JSON.stringify(payload, null, 2));
+      logger.debug('[LiteLLM] Sending request to LiteLLM API');
       response = await axios.post(generateUrl, payload, {
         headers: {
           'Authorization': `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        ...this.getAxiosConfig(),
       });
       logger.debug('[LiteLLM] Received response from API. Status:', response.status);
-      logger.debug('[LiteLLM] Response data:', JSON.stringify(response.data, null, 2));
     } catch (error) {
-      const details = this.getDetails(error?.response?.data || error.message);
+      const details = error?.response?.data || error.message;
       logger.error('[LiteLLM] Error while submitting image generation request:', details);
-      logger.error('[LiteLLM] Full error object:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
-      
       return this.returnValue(
         `Something went wrong when trying to generate the image. The LiteLLM API may be unavailable:
         Error Message: ${details}`,
@@ -205,7 +184,6 @@ class LiteLLMImage extends Tool {
 
     // Extract image data from response
     const imageData = response.data.data[0];
-    logger.debug('[LiteLLM] Extracted image data:', JSON.stringify(imageData, null, 2));
     if (!imageData) {
       logger.error('[LiteLLM] No image data received from API. Response:', response.data);
       return this.returnValue('No image data received from LiteLLM API.');
@@ -217,66 +195,15 @@ class LiteLLMImage extends Tool {
       logger.error('[LiteLLM] No base64 image data found in response.');
       return this.returnValue('No base64 image data in API response.');
     }
-    
-    // If we have base64 data, we need to convert it
-    if (imageBase64) {
-      logger.debug('[LiteLLM] Processing base64 image data');
-      // For agents, we can return base64 directly
-      if (this.isAgent) {
-        try {
-          const content = [
-            {
-              type: ContentTypes.IMAGE_URL,
-              image_url: {
-                url: `data:image/png;base64,${imageBase64}`,
-              },
-            },
-          ];
 
-          const response = [
-            {
-              type: ContentTypes.TEXT,
-              text: displayMessage,
-            },
-          ];
-          
-          logger.debug('[LiteLLM] Returning base64 image content for agent', content);
-          return [response, { content }];
-        } catch (error) {
-          logger.error('Error processing base64 image for agent:', error);
-          return this.returnValue(`Failed to process the image. ${error.message}`);
-        }
-      }
-      
-      // For non-agents, we need to save the image
-      // Convert base64 to buffer for saving
-      const imageBuffer = Buffer.from(imageBase64, 'base64');
-      imageUrl = `data:image/png;base64,${imageBase64}`;
-    } else if (!imageUrl) {
-      logger.error('[LiteLLM] No image URL or base64 data in response.');
-      return this.returnValue('No image URL or base64 data in API response.');
-    }
-
-    // Process and save the image
-    const imageName = `img-${uuidv4()}.png`;
-
-    if (this.isAgent && !imageBase64) {
+    // Handle agent case (similar to StableDiffusion)
+    if (this.isAgent) {
       try {
-        logger.debug('[LiteLLM] Fetching image from URL for agent:', imageUrl);
-        // Fetch the image and convert to base64 for agent
-        const fetchOptions = {};
-        if (process.env.PROXY) {
-          fetchOptions.agent = new HttpsProxyAgent(process.env.PROXY);
-        }
-        const imageResponse = await fetch(imageUrl, fetchOptions);
-        logger.debug('[LiteLLM] Image fetch response status:', imageResponse.status);
-        const arrayBuffer = await imageResponse.arrayBuffer();
-        const base64 = Buffer.from(arrayBuffer).toString('base64');
         const content = [
           {
             type: ContentTypes.IMAGE_URL,
             image_url: {
-              url: `data:image/png;base64,${base64}`,
+              url: `data:image/png;base64,${imageBase64}`,
             },
           },
         ];
@@ -287,57 +214,56 @@ class LiteLLMImage extends Tool {
             text: displayMessage,
           },
         ];
-         
-        logger.debug('[LiteLLM] Returning fetched image content for agent');
+
+        logger.debug('[LiteLLM] Returning base64 image content for agent');
         return [response, { content }];
       } catch (error) {
-        logger.error('Error processing image for agent:', error);
+        logger.error('Error processing base64 image for agent:', error);
         return this.returnValue(`Failed to process the image. ${error.message}`);
       }
     }
 
+    // For non-agents, save the image using the same approach as original
     try {
-      logger.debug('[LiteLLM] Saving image:', imageUrl);
-      
-      // If we have base64 data, use it directly
-      if (imageBase64) {
-        logger.debug('[LiteLLM] Processing base64 image data for saving');
-        const imageBuffer = Buffer.from(imageBase64, 'base64');
-        // Save the image buffer to file
-        const result = await this.processFileURL({
-          fileStrategy: this.fileStrategy,
-          userId: this.userId,
-          buffer: imageBuffer,
-          fileName: imageName,
-          basePath: 'images',
-          context: FileContext.image_generation,
-        });
-         
-        logger.debug('[LiteLLM] Image saved to path:', result.filepath);
-        this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
-        logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
-        return this.returnValue(this.result);
+      logger.debug('[LiteLLM] Saving image for non-agent user');
+
+      const imageName = `img-${uuidv4()}.png`;
+      const imageBuffer = Buffer.from(imageBase64, 'base64');
+
+      // Use processFileURL to save the image (keeping original approach)
+      const result = await this.processFileURL({
+        fileStrategy: this.fileStrategy,
+        userId: this.userId,
+        buffer: imageBuffer,
+        fileName: imageName,
+        basePath: 'images',
+        context: FileContext.image_generation,
+      });
+
+      logger.debug('[LiteLLM] Image saved to path:', result.filepath);
+
+      // Return metadata if requested, otherwise return markdown URL
+      if (this.returnMetadata) {
+        return {
+          filepath: result.filepath,
+          metadata: {
+            prompt,
+            negative_prompt,
+            width,
+            height,
+            seed,
+            num_steps,
+            guidance,
+          }
+        };
       } else {
-        logger.debug('[LiteLLM] Downloading image from URL for saving');
-        // Otherwise, download from URL
-        const result = await this.processFileURL({
-          fileStrategy: this.fileStrategy,
-          userId: this.userId,
-          URL: imageUrl,
-          fileName: imageName,
-          basePath: 'images',
-          context: FileContext.image_generation,
-        });
-         
-        logger.debug('[LiteLLM] Image saved to path:', result.filepath);
-        this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
-        logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
-        return this.returnValue(this.result);
+        // Return simple markdown format that LibreChat expects
+        const serverDomain = process.env.DOMAIN_SERVER || 'http://localhost:3080';
+        return `![generated image](${serverDomain}${result.filepath})`;
       }
     } catch (error) {
-      const details = this.getDetails(error?.message ?? 'No additional error details.');
+      const details = error?.message ?? 'No additional error details.';
       logger.error('Error while saving the image:', details);
-      logger.error('Full error:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
       return this.returnValue(`Failed to save the image locally. ${details}`);
     }
   }
