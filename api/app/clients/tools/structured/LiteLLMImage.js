@@ -38,9 +38,9 @@ class LiteLLMImage extends Tool {
     this.baseUrl = fields.LITELLM_BASE_URL || this.getBaseUrl();
     this.model = fields.LITELLM_MODEL || process.env.LITELLM_MODEL || 'flux-2-dev';
 
-    this.name = 'litellmimage';
+    this.name = 'litellm-image';
     this.description =
-      'Use LiteLLM to generate images from text descriptions. This tool can generate images using various models including Flux2.';
+      'Use LiteLLM to generate images from text descriptions. This tool can generate images using various models including Flux2, Z-Image Turbo.';
 
     this.description_for_model = `// Transform any image description into a detailed, high-quality prompt. Never submit a prompt under 3 sentences. Follow these core rules:
     // 1. ALWAYS enhance basic prompts into 5-10 detailed sentences (e.g., "a cat" becomes: "A close-up photo of a sleek Siamese cat with piercing blue eyes. The cat sits elegantly on a vintage leather armchair, its tail curled gracefully around its paws. Warm afternoon sunlight streams through a nearby window, casting gentle shadows across its face and highlighting the subtle variations in its cream and chocolate-point fur. The background is softly blurred, creating a shallow depth of field that draws attention to the cat's expressive features. The overall composition has a peaceful, contemplative mood with a professional photography style.")
@@ -201,6 +201,8 @@ class LiteLLMImage extends Tool {
       return this.returnValue('No response data received from LiteLLM API.');
     }
 
+    logger.debug('[LiteLLM] Response received', response.data);
+
     // Extract image data from response
     const imageData = response.data.data[0];
     logger.debug('[LiteLLM] Extracted image data:', JSON.stringify(imageData, null, 2));
@@ -222,20 +224,24 @@ class LiteLLMImage extends Tool {
       // For agents, we can return base64 directly
       if (this.isAgent) {
         try {
-          const content = {
-            type: ContentTypes.IMAGE_URL,
-            image_url: {
-              url: `data:image/png;base64,${imageBase64}`,
+          const content = [
+            {
+              type: ContentTypes.IMAGE_URL,
+              image_url: {
+                url: `data:image/png;base64,${imageBase64}`,
+              },
             },
-          };
+          ];
 
-          const response = {
-            type: ContentTypes.TEXT,
-            text: displayMessage,
-          };
+          const response = [
+            {
+              type: ContentTypes.TEXT,
+              text: displayMessage,
+            },
+          ];
           
           logger.debug('[LiteLLM] Returning base64 image content for agent', content);
-          return [[response], { content }];
+          return [response, { content }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
           return this.returnValue(`Failed to process the image. ${error.message}`);
@@ -266,20 +272,24 @@ class LiteLLMImage extends Tool {
         logger.debug('[LiteLLM] Image fetch response status:', imageResponse.status);
         const arrayBuffer = await imageResponse.arrayBuffer();
         const base64 = Buffer.from(arrayBuffer).toString('base64');
-        const content = {
-          type: ContentTypes.IMAGE_URL,
-          image_url: {
-            url: `data:image/png;base64,${base64}`,
+        const content = [
+          {
+            type: ContentTypes.IMAGE_URL,
+            image_url: {
+              url: `data:image/png;base64,${base64}`,
+            },
           },
-        };
+        ];
 
-        const response = {
-          type: ContentTypes.TEXT,
-          text: displayMessage,
-        };
-        
+        const response = [
+          {
+            type: ContentTypes.TEXT,
+            text: displayMessage,
+          },
+        ];
+         
         logger.debug('[LiteLLM] Returning fetched image content for agent');
-        return [[response], { content: [content] }];
+        return [response, { content }];
       } catch (error) {
         logger.error('Error processing image for agent:', error);
         return this.returnValue(`Failed to process the image. ${error.message}`);
@@ -302,7 +312,7 @@ class LiteLLMImage extends Tool {
           basePath: 'images',
           context: FileContext.image_generation,
         });
-        
+         
         logger.debug('[LiteLLM] Image saved to path:', result.filepath);
         this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
         logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
@@ -318,7 +328,7 @@ class LiteLLMImage extends Tool {
           basePath: 'images',
           context: FileContext.image_generation,
         });
-        
+         
         logger.debug('[LiteLLM] Image saved to path:', result.filepath);
         this.result = this.returnMetadata ? result : this.wrapInMarkdown(result.filepath);
         logger.debug('[LiteLLM] Returning result:', JSON.stringify(this.result, null, 2));
