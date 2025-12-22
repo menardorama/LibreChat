@@ -145,6 +145,17 @@ class StableDiffusionAPI extends Tool {
             text: displayMessage,
           },
         ];
+
+        // DEBUG: Log the exact format being returned for agents
+        logger.debug('[StableDiffusion] Agent response format:', {
+          responseArray: response,
+          contentArray: content,
+          responseType: typeof response,
+          contentType: typeof content,
+          isArrayResponse: Array.isArray(response),
+          isArrayContent: Array.isArray(content)
+        });
+
         return [response, { content }];
       }
 

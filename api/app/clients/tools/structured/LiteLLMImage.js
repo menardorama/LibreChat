@@ -215,6 +215,16 @@ class LiteLLMImage extends Tool {
           },
         ];
 
+        // DEBUG: Log the exact format being returned for agents
+        logger.debug('[LiteLLM] Agent response format:', {
+          responseArray: response,
+          contentArray: content,
+          responseType: typeof response,
+          contentType: typeof content,
+          isArrayResponse: Array.isArray(response),
+          isArrayContent: Array.isArray(content)
+        });
+
         logger.debug('[LiteLLM] Returning base64 image content for agent');
         return [response, { content }];
       } catch (error) {
