@@ -235,7 +235,7 @@ class LiteLLMImage extends Tool {
           };
           
           logger.debug('[LiteLLM] Returning base64 image content for agent', content);
-          return [[response], { content: [content] }];
+          return [[response], { content }];
         } catch (error) {
           logger.error('Error processing base64 image for agent:', error);
           return this.returnValue(`Failed to process the image. ${error.message}`);
